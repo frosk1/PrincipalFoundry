@@ -19,7 +19,10 @@ func writeFactoryFile(t *testing.T, root, rel, content string) {
 
 func TestParseFrontmatter(t *testing.T) {
 	content := "---\ntask_id: TASK-0012\nrevision: 2\nstatus: READY\nrequired_gates:\n  - BUILD\n  - UNIT\n---\n\n# TASK-0012\n"
-	fields := parseFrontmatter(content)
+	fields, err := parseFrontmatter(content)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	if fields["task_id"] != "TASK-0012" {
 		t.Errorf("task_id = %q", fields["task_id"])
@@ -33,7 +36,7 @@ func TestParseFrontmatter(t *testing.T) {
 }
 
 func TestParseFrontmatterIgnoresContentWithoutBlock(t *testing.T) {
-	if fields := parseFrontmatter("# Heading\n\nNo frontmatter here.\n"); len(fields) != 0 {
+	if fields, err := parseFrontmatter("# Heading\n\nNo frontmatter here.\n"); err != nil || len(fields) != 0 {
 		t.Fatalf("expected no fields, got %#v", fields)
 	}
 }

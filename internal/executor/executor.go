@@ -76,6 +76,13 @@ func Inspect(root, remote string, lockHeld bool, gitErr string) (Snapshot, error
 		EvidenceStatus:  evidence.Status,
 	}
 	snap.State, snap.Reason = Decide(facts)
+	if snap.State == StateReadyToExecute {
+		if (factory.CurrentTask != "" && factory.CurrentTask != task.ID) ||
+			(factory.CurrentRevision != 0 && factory.CurrentRevision != task.Revision) ||
+			(factory.CurrentStatus != "" && factory.CurrentStatus != task.Status) {
+			return snap, fmt.Errorf("factory state contradicts READY task")
+		}
+	}
 	return snap, nil
 }
 
@@ -216,7 +223,8 @@ func Tick(ctx context.Context, cfg TickConfig) (TickResult, error) {
 	if err != nil {
 		return fail(err)
 	}
-	if post.Evidence.Matches(post.Task) && post.Evidence.Status == evidenceCompleted {
+	if post.Task.ID == snap.Task.ID && post.Task.Revision == snap.Task.Revision &&
+		post.Evidence.Matches(snap.Task) && post.Evidence.Status == evidenceCompleted {
 		result := tickResult(OutcomeExecuted, post)
 		result.ResultCommit = post.Evidence.ResultCommit
 		result.Message = "completed " + taskRefFromTask(post.Task)
