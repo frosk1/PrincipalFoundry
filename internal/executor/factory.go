@@ -17,26 +17,7 @@ const (
 )
 
 // taskIDPattern extracts a task identifier such as TASK-0012 from a document.
-var taskIDPattern = regexp.MustCompile(`^TASK-[0-9]+package executor
-
-import (
-	"fmt"
-	"os"
-	"path/filepath"
-	"regexp"
-	"strconv"
-	"strings"
-)
-
-// Control-file paths relative to the repository root.
-const (
-	factoryStatePath         = ".factory/FACTORY_STATE.md"
-	currentTaskPath          = ".factory/CURRENT_TASK.md"
-	implementationReportPath = ".factory/IMPLEMENTATION_REPORT.md"
-)
-
-// taskIDPattern extracts a task identifier such as TASK-0012 from a document.
-)
+var taskIDPattern = regexp.MustCompile("^TASK-[0-9]+$")
 var taskHeadingPattern = regexp.MustCompile(`(?m)^# (TASK-[0-9]+)(?:[ \t]|$)`)
 
 // FactoryState is the parsed .factory/FACTORY_STATE.md control file.
