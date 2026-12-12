@@ -76,6 +76,25 @@ func Inspect(root, remote string, lockHeld bool, gitErr string) (Snapshot, error
 		EvidenceStatus:  evidence.Status,
 	}
 	snap.State, snap.Reason = Decide(facts)
+	if snap.State == StateReadyToExecute {
+		if (factory.CurrentTask != "" && factory.CurrentTask != task.ID) ||
+			(factory.CurrentRevision != 0 && factory.CurrentRevision != task.Revision) ||
+			(factory.CurrentStatus != "" && factory.CurrentStatus != task.Status) {
+			return snap, fmt.Errorf("factory state contradicts READY task")
+		}
+		gitDir, err := GitDir(root)
+		if err != nil {
+			return snap, err
+		}
+		consumed, err := attemptConsumed(gitDir, task)
+		if err != nil {
+			return snap, err
+		}
+		if consumed {
+			snap.State = StateAttemptConsumed
+			snap.Reason = "attempt already reserved; reconcile evidence and authorize a new revision explicitly"
+		}
+	}
 	return snap, nil
 }
 
@@ -201,6 +220,9 @@ func Tick(ctx context.Context, cfg TickConfig) (TickResult, error) {
 		fmt.Fprintf(stdout, "executor command: %s\n", strings.Join(command, " "))
 	}
 
+	if err := reserveAttempt(gitDir, root, branch, snap.Task); err != nil {
+		return fail(fmt.Errorf("cannot reserve attempt: %w", err))
+	}
 	if err := runner.Run(ctx, root, command, stdout, stderr); err != nil {
 		return fail(err)
 	}
@@ -216,7 +238,8 @@ func Tick(ctx context.Context, cfg TickConfig) (TickResult, error) {
 	if err != nil {
 		return fail(err)
 	}
-	if post.Evidence.Matches(post.Task) && post.Evidence.Status == evidenceCompleted {
+	if post.Task.ID == snap.Task.ID && post.Task.Revision == snap.Task.Revision &&
+		post.Evidence.Matches(snap.Task) && post.Evidence.Status == evidenceCompleted {
 		result := tickResult(OutcomeExecuted, post)
 		result.ResultCommit = post.Evidence.ResultCommit
 		result.Message = "completed " + taskRefFromTask(post.Task)
