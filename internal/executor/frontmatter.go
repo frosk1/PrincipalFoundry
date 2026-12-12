@@ -1,6 +1,9 @@
 package executor
 
-import "strings"
+import (
+ "strings"
+ "fmt"
+)
 
 // parseFrontmatter extracts simple "key: value" pairs from a leading YAML-style
 // frontmatter block. It is intentionally minimal: it understands the flat
@@ -37,4 +40,26 @@ func parseFrontmatter(content string) map[string]string {
 	}
 
 	return fields
+}
+
+// parseStrictFrontmatter rejects ambiguous scalar control metadata while retaining
+// legacy support for unrelated nested metadata and lists.
+func parseStrictFrontmatter(content string) (map[string]string, error) {
+ lines := strings.Split(content, "\n")
+ if len(lines)==0 || strings.TrimSpace(lines[0])!="---" { return parseFrontmatter(content), nil }
+ seen := map[string]bool{}
+ for _, raw := range lines[1:] {
+  line := strings.TrimSpace(raw)
+  if line=="---" { return parseFrontmatter(content), nil }
+  if line=="" || strings.HasPrefix(line,"#") || strings.HasPrefix(line,"-") { continue }
+  key, _, ok := strings.Cut(line, ":")
+  if !ok { continue }
+  key = strings.TrimSpace(key)
+  switch key {
+  case "phase","architect","executor","task_id","revision","status","result_commit":
+   if seen[key] { return nil, fmt.Errorf("duplicate control field %q",key) }
+   seen[key]=true
+  }
+ }
+ return nil, fmt.Errorf("unterminated control frontmatter")
 }

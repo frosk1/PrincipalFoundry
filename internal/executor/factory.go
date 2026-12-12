@@ -2,6 +2,7 @@ package executor
 
 import (
 	"os"
+	"fmt"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -56,7 +57,10 @@ func ParseFactoryState(root string) (FactoryState, error) {
 	if err != nil {
 		return FactoryState{}, err
 	}
-	fields := parseFrontmatter(content)
+	fields, err := parseStrictFrontmatter(content)
+	if err != nil {
+		return FactoryState{}, err
+	}
 	return FactoryState{
 		Phase:     strings.ToUpper(strings.TrimSpace(fields["phase"])),
 		Architect: strings.TrimSpace(fields["architect"]),
@@ -72,8 +76,12 @@ func ParseTask(root string) (Task, error) {
 	if err != nil {
 		return Task{}, err
 	}
-	fields := parseFrontmatter(content)
+	fields, err := parseStrictFrontmatter(content)
+	if err != nil {
+		return Task{}, err
+	}
 
+	if err := validateRevision(fields["revision"]); err != nil { return Task{}, err }
 	task := Task{
 		ID:       strings.ToUpper(strings.TrimSpace(fields["task_id"])),
 		Revision: parseRevision(fields["revision"]),
@@ -96,8 +104,12 @@ func ParseEvidence(root string) (Evidence, error) {
 	if err != nil {
 		return Evidence{}, err
 	}
-	fields := parseFrontmatter(content)
+	fields, err := parseStrictFrontmatter(content)
+	if err != nil {
+		return Evidence{}, err
+	}
 
+	if err := validateRevision(fields["revision"]); err != nil { return Evidence{}, err }
 	evidence := Evidence{
 		TaskID:       strings.ToUpper(strings.TrimSpace(fields["task_id"])),
 		Revision:     parseRevision(fields["revision"]),
@@ -125,4 +137,11 @@ func parseRevision(value string) int {
 		return 1
 	}
 	return n
+}
+
+func validateRevision(value string) error {
+	if strings.TrimSpace(value) == "" { return nil } // legacy omitted revision
+	n, err := strconv.Atoi(strings.TrimSpace(value))
+	if err != nil || n < 1 { return fmt.Errorf("invalid revision %q", value) }
+	return nil
 }
