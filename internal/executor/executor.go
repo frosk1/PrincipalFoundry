@@ -201,6 +201,10 @@ func Tick(ctx context.Context, cfg TickConfig) (TickResult, error) {
 		fmt.Fprintf(stdout, "executor command: %s\n", strings.Join(command, " "))
 	}
 
+	if err := reserveAttempt(gitDir, branch, snap.Task); err != nil {
+		return fail(err)
+	}
+
 	if err := runner.Run(ctx, root, command, stdout, stderr); err != nil {
 		return fail(err)
 	}
@@ -216,7 +220,7 @@ func Tick(ctx context.Context, cfg TickConfig) (TickResult, error) {
 	if err != nil {
 		return fail(err)
 	}
-	if post.Evidence.Matches(post.Task) && post.Evidence.Status == evidenceCompleted {
+	if post.Task.ID == snap.Task.ID && post.Task.Revision == snap.Task.Revision && post.Evidence.Matches(snap.Task) && post.Evidence.Status == evidenceCompleted {
 		result := tickResult(OutcomeExecuted, post)
 		result.ResultCommit = post.Evidence.ResultCommit
 		result.Message = "completed " + taskRefFromTask(post.Task)
