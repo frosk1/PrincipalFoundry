@@ -82,6 +82,18 @@ func Inspect(root, remote string, lockHeld bool, gitErr string) (Snapshot, error
 			(factory.CurrentStatus != "" && factory.CurrentStatus != task.Status) {
 			return snap, fmt.Errorf("factory state contradicts READY task")
 		}
+		gitDir, err := GitDir(root)
+		if err != nil {
+			return snap, err
+		}
+		consumed, err := attemptConsumed(gitDir, task)
+		if err != nil {
+			return snap, err
+		}
+		if consumed {
+			snap.State = StateAttemptConsumed
+			snap.Reason = "attempt already reserved; reconcile evidence and authorize a new revision explicitly"
+		}
 	}
 	return snap, nil
 }
@@ -208,6 +220,9 @@ func Tick(ctx context.Context, cfg TickConfig) (TickResult, error) {
 		fmt.Fprintf(stdout, "executor command: %s\n", strings.Join(command, " "))
 	}
 
+	if err := reserveAttempt(gitDir, root, branch, snap.Task); err != nil {
+		return fail(fmt.Errorf("cannot reserve attempt: %w", err))
+	}
 	if err := runner.Run(ctx, root, command, stdout, stderr); err != nil {
 		return fail(err)
 	}

@@ -11,6 +11,7 @@ type State string
 
 const (
 	StateReadyToExecute   State = "READY_TO_EXECUTE"
+	StateAttemptConsumed  State = "ATTEMPT_CONSUMED"
 	StateWaitingArchitect State = "WAITING_ARCHITECT"
 	StateNoActiveTask     State = "NO_ACTIVE_TASK"
 	StatePaused           State = "PAUSED"
